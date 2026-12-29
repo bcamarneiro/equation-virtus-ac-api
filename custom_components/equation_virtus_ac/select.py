@@ -118,10 +118,16 @@ class EquationVirtusACSelect(CoordinatorEntity[EquationVirtusACCoordinator], Sel
 
         api_value = SWING_TO_API.get(option, "AUTO")
 
+        # Both axes are sent together, so keep the current value of the other one
+        swing = self.coordinator.data.swing_orientation
         if self.entity_description.is_horizontal:
-            await self.coordinator.api.set_state(swing_horizontal=api_value)
+            await self.coordinator.api.set_state(
+                swing_horizontal=api_value, swing_vertical=swing.vertical
+            )
         else:
-            await self.coordinator.api.set_state(swing_vertical=api_value)
+            await self.coordinator.api.set_state(
+                swing_horizontal=swing.horizontal, swing_vertical=api_value
+            )
 
         await self.coordinator.async_request_refresh()
         self._optimistic_value = None

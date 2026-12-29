@@ -27,6 +27,14 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+class EquationAuthError(Exception):
+    """The API rejected the credentials."""
+
+
+class EquationConnectionError(Exception):
+    """The API could not be reached or answered unexpectedly."""
+
+
 @dataclass
 class SwingOrientation:
     """Swing orientation settings."""
@@ -111,9 +119,22 @@ class EquationVirtusACApi:
         return self._node_id
 
     async def authenticate(self) -> bool:
-        """Authenticate with the API using username and password."""
-        if not self._username or not self._password:
+        """Authenticate, returning False on any failure."""
+        try:
+            await self.login()
+        except (EquationAuthError, EquationConnectionError) as err:
+            _LOGGER.error("Authentication failed: %s", err)
             return False
+        return True
+
+    async def login(self) -> None:
+        """Authenticate with the API using username and password.
+
+        Raises EquationAuthError if the credentials are rejected and
+        EquationConnectionError for any other failure.
+        """
+        if not self._username or not self._password:
+            raise EquationAuthError("Missing username or password")
 
         data = {
             "grant_type": "password",
@@ -124,20 +145,19 @@ class EquationVirtusACApi:
 
         try:
             async with self._session.post(TOKEN_URL, data=data) as response:
+                if response.status in (400, 401):
+                    raise EquationAuthError(f"HTTP {response.status}")
                 if response.status != 200:
-                    _LOGGER.error("Authentication failed: %s", response.status)
-                    return False
+                    raise EquationConnectionError(f"HTTP {response.status}")
 
                 result = await response.json()
                 self._access_token = result["access_token"]
                 self._refresh_token = result["refresh_token"]
                 expires_in = result.get("expires_in", 7200)
                 self._token_expires = datetime.now() + timedelta(seconds=expires_in - 300)
-                return True
 
-        except aiohttp.ClientError as err:
-            _LOGGER.error("Authentication error: %s", err)
-            return False
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise EquationConnectionError(str(err) or "timeout") from err
 
     async def refresh_access_token(self) -> bool:
         """Refresh the access token using the refresh token."""
@@ -247,7 +267,10 @@ class EquationVirtusACApi:
         swing_horizontal: str | None = None,
         swing_vertical: str | None = None,
     ) -> bool:
-        """Set the state of the AC."""
+        """Set the state of the AC.
+
+        Fields left as None are sent as null, which leaves them unchanged.
+        """
         if not await self._ensure_token_valid():
             return False
 
@@ -260,8 +283,8 @@ class EquationVirtusACApi:
         swing_orientation = None
         if swing_horizontal is not None or swing_vertical is not None:
             swing_orientation = {
-                "horizontal": swing_horizontal or "AUTO",
-                "vertical": swing_vertical or "AUTO",
+                "horizontal": swing_horizontal,
+                "vertical": swing_vertical,
             }
 
         payload = {
@@ -270,11 +293,11 @@ class EquationVirtusACApi:
             "operatingMode": operating_mode,
             "power": power,
             "fanSpeed": fan_speed,
-            "frostProtectionMode": frost_protection_mode if frost_protection_mode is not None else False,
-            "selfCleanMode": self_clean_mode if self_clean_mode is not None else False,
-            "healthMode": health_mode if health_mode is not None else False,
-            "quietMode": quiet_mode if quiet_mode is not None else False,
-            "sleepMode": sleep_mode if sleep_mode is not None else False,
+            "frostProtectionMode": frost_protection_mode,
+            "selfCleanMode": self_clean_mode,
+            "healthMode": health_mode,
+            "quietMode": quiet_mode,
+            "sleepMode": sleep_mode,
             "swingOrientation": swing_orientation,
         }
 

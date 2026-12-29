@@ -136,11 +136,11 @@ class EquationVirtusAC:
             "operatingMode": operating_mode.value if operating_mode else None,
             "power": power.value if power else None,
             "fanSpeed": fan_speed.value if fan_speed else None,
-            "frostProtectionMode": frost_protection_mode if frost_protection_mode is not None else False,
-            "selfCleanMode": self_clean_mode if self_clean_mode is not None else False,
-            "healthMode": health_mode if health_mode is not None else False,
-            "quietMode": quiet_mode if quiet_mode is not None else False,
-            "sleepMode": sleep_mode if sleep_mode is not None else False,
+            "frostProtectionMode": frost_protection_mode,
+            "selfCleanMode": self_clean_mode,
+            "healthMode": health_mode,
+            "quietMode": quiet_mode,
+            "sleepMode": sleep_mode,
             "swingOrientation": (
                 {"horizontal": swing_orientation.horizontal, "vertical": swing_orientation.vertical}
                 if swing_orientation

@@ -242,15 +242,17 @@ class EquationVirtusACClimate(CoordinatorEntity[EquationVirtusACCoordinator], Cl
         self._optimistic_state["swing_mode"] = swing_mode
         self.async_write_ha_state()
 
+        # The axis that should not swing keeps its fixed position, if it has one
+        swing = self.coordinator.data.swing_orientation
         if swing_mode == "off":
             h_mode = "NIV_1"
             v_mode = "NIV_1"
         elif swing_mode == "vertical":
-            h_mode = None
+            h_mode = "NIV_1" if swing.horizontal == "AUTO" else swing.horizontal
             v_mode = "AUTO"
         elif swing_mode == "horizontal":
             h_mode = "AUTO"
-            v_mode = None
+            v_mode = "NIV_1" if swing.vertical == "AUTO" else swing.vertical
         else:  # both
             h_mode = "AUTO"
             v_mode = "AUTO"

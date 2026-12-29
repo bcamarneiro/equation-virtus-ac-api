@@ -58,6 +58,13 @@
         "data": {
           "node_id": "Node ID"
         }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The Equation API rejected the saved password for {username}. Enter the current one.",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -67,7 +74,8 @@
       "cannot_connect": "Failed to connect to the Equation API."
     },
     "abort": {
-      "already_configured": "This device is already configured."
+      "already_configured": "This device is already configured.",
+      "reauth_successful": "Signed in again."
     }
   }
 }
