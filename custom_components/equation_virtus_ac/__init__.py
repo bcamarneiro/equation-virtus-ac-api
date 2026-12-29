@@ -7,9 +7,10 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EquationVirtusACApi
+from .api import EquationAuthError, EquationConnectionError, EquationVirtusACApi
 from .const import CONF_HOME_ID, CONF_NODE_ID, DOMAIN
 from .coordinator import EquationVirtusACCoordinator
 
@@ -39,9 +40,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     # Authenticate
-    if not await api.authenticate():
-        _LOGGER.error("Failed to authenticate with Equation API")
-        return False
+    try:
+        await api.login()
+    except EquationAuthError as err:
+        raise ConfigEntryAuthFailed("Equation API rejected the credentials") from err
+    except EquationConnectionError as err:
+        raise ConfigEntryNotReady(f"Cannot reach the Equation API: {err}") from err
 
     coordinator = EquationVirtusACCoordinator(hass, api, entry)
     await coordinator.async_config_entry_first_refresh()

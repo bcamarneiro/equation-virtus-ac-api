@@ -7,6 +7,6 @@
   "documentation": "https://github.com/bcamarneiro/equation-virtus-ac-api",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/bcamarneiro/equation-virtus-ac-api/issues",
-  "requirements": ["aiohttp>=3.8.0"],
-  "version": "1.0.1"
+  "requirements": [],
+  "version": "1.0.2"
 }

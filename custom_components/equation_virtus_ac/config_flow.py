@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
@@ -13,7 +14,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EquationVirtusACApi
+from .api import EquationAuthError, EquationConnectionError, EquationVirtusACApi
 from .const import (
     CONF_HOME_ID,
     CONF_NODE_ID,
@@ -54,10 +55,14 @@ class EquationVirtusACConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 password=self._password,
             )
 
-            if await self._api.authenticate():
-                return await self.async_step_home()
-            else:
+            try:
+                await self._api.login()
+            except EquationAuthError:
                 errors["base"] = "invalid_auth"
+            except EquationConnectionError:
+                errors["base"] = "cannot_connect"
+            else:
+                return await self.async_step_home()
 
         return self.async_show_form(
             step_id="user",
@@ -71,6 +76,43 @@ class EquationVirtusACConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "app_name": "Enki",
             },
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> FlowResult:
+        """Handle credentials that stopped working."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Ask for the password again."""
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+
+        if user_input is not None:
+            api = EquationVirtusACApi(
+                session=async_get_clientsession(self.hass),
+                username=entry.data[CONF_USERNAME],
+                password=user_input[CONF_PASSWORD],
+            )
+            try:
+                await api.login()
+            except EquationAuthError:
+                errors["base"] = "invalid_auth"
+            except EquationConnectionError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            errors=errors,
+            description_placeholders={"username": entry.data[CONF_USERNAME]},
         )
 
     async def async_step_home(
